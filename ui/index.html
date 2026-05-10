@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ShopGym — e-commerce UI gym</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans">
+
+  <!-- ====================================================================
+       Header — logo, search, cart icon, task picker
+       ==================================================================== -->
+  <header class="bg-slate-900 text-white px-6 py-3 flex items-center gap-4 shadow-md">
+    <div class="font-bold text-xl tracking-tight cursor-pointer"
+         data-test-id="logo" onclick="goHome()">🛒 ShopGym</div>
+
+    <div class="flex-1 flex items-center gap-2 max-w-2xl">
+      <input id="search-input" data-test-id="input-search-query"
+             class="text-slate-900 px-3 py-1 rounded flex-1"
+             placeholder="Search products..." />
+      <button id="search-btn" data-test-id="btn-search"
+              class="bg-amber-500 hover:bg-amber-400 px-3 py-1 rounded font-medium"
+              onclick="doSearch()">Search</button>
+    </div>
+
+    <button id="cart-btn" data-test-id="btn-cart"
+            class="relative bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded"
+            onclick="goCart()">
+      🛍️ Cart <span id="cart-badge" class="ml-1 inline-block bg-amber-500 text-slate-900 text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+    </button>
+
+    <div class="ml-2 flex items-center gap-2">
+      <select id="task-picker" data-test-id="select-task"
+              class="text-slate-900 rounded px-2 py-1 text-sm"></select>
+      <input id="seed-input" type="number" value="0" min="0"
+             data-test-id="input-seed"
+             class="text-slate-900 rounded px-2 py-1 w-16 text-sm" />
+      <button id="reset-btn" data-test-id="btn-reset"
+              class="bg-blue-600 hover:bg-blue-500 px-3 py-1 rounded text-sm font-medium">
+        Reset
+      </button>
+      <span class="text-slate-300 text-xs">step <b id="step-counter" data-test-id="lbl-step">0</b></span>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       Task banner
+       ==================================================================== -->
+  <section id="task-banner" data-test-id="task-banner"
+           class="px-6 py-3 bg-amber-100 border-b border-amber-300">
+    <div class="flex items-baseline gap-3">
+      <span id="task-difficulty" data-test-id="lbl-difficulty"
+            class="px-2 py-0.5 rounded bg-amber-700 text-white text-xs uppercase font-bold">
+        easy
+      </span>
+      <span id="task-id" data-test-id="lbl-task-id"
+            class="font-mono text-sm text-amber-900">
+        easy/buy_specific_product
+      </span>
+    </div>
+    <p id="task-brief" data-test-id="lbl-task-brief"
+       class="mt-2 text-amber-950 text-sm">
+      Loading task...
+    </p>
+  </section>
+
+  <!-- Error banner (shown when state.error_messages has entries) -->
+  <section id="error-banner-wrap" class="hidden px-6 py-2 space-y-1">
+    <!-- populated by JS -->
+  </section>
+
+  <!-- Toast (success messages, fades out) -->
+  <div id="toast" data-test-id="toast"
+       class="hidden fixed top-20 right-6 z-50 bg-emerald-600 text-white px-4 py-2 rounded shadow-lg">
+  </div>
+
+  <!-- ====================================================================
+       Main content — only one section visible at a time
+       ==================================================================== -->
+  <main class="max-w-6xl mx-auto p-6 space-y-4">
+
+    <!-- ============== HOME view ============== -->
+    <section id="view-home" class="hidden" data-view="home">
+      <h2 class="text-xl font-bold mb-3">Featured products</h2>
+      <div id="home-products-grid" class="grid grid-cols-4 gap-4"
+           data-test-id="grid-home-products">
+        <!-- product cards rendered here -->
+      </div>
+    </section>
+
+    <!-- ============== SEARCH view ============== -->
+    <section id="view-search" class="hidden" data-view="search">
+      <div class="grid grid-cols-12 gap-4">
+        <!-- Filter sidebar -->
+        <aside class="col-span-3 bg-white rounded-lg shadow p-4 h-fit"
+               data-test-id="sidebar-filters">
+          <h3 class="font-bold mb-3">Filters</h3>
+
+          <label class="block text-sm mb-1">Category</label>
+          <select id="filter-category" data-test-id="filter-category"
+                  class="w-full border rounded px-2 py-1 text-sm mb-3">
+            <option value="">(any)</option>
+            <option value="electronics">Electronics</option>
+            <option value="audio">Audio</option>
+            <option value="books">Books</option>
+            <option value="clothing">Clothing</option>
+            <option value="home">Home</option>
+            <option value="toys">Toys</option>
+            <option value="office">Office</option>
+          </select>
+
+          <label class="block text-sm mb-1">Max price ($)</label>
+          <input id="filter-max-price" type="number" min="0"
+                 data-test-id="filter-max-price"
+                 class="w-full border rounded px-2 py-1 text-sm mb-3"
+                 placeholder="(any)" />
+
+          <label class="block text-sm mb-1">Min rating</label>
+          <input id="filter-min-rating" type="number" min="0" max="5" step="0.1"
+                 data-test-id="filter-min-rating"
+                 class="w-full border rounded px-2 py-1 text-sm mb-3"
+                 placeholder="(any)" />
+
+          <label class="flex items-center gap-2 text-sm mb-3">
+            <input id="filter-in-stock" type="checkbox"
+                   data-test-id="filter-in-stock-only" />
+            In stock only
+          </label>
+
+          <button data-test-id="btn-apply-filters"
+                  onclick="applyFilters()"
+                  class="w-full bg-blue-600 hover:bg-blue-500 text-white py-1 rounded text-sm">
+            Apply
+          </button>
+        </aside>
+
+        <!-- Results -->
+        <div class="col-span-9">
+          <h2 class="text-xl font-bold mb-3">Search results
+            <span id="search-result-count" class="text-sm text-slate-500"></span>
+          </h2>
+          <div id="search-products-grid" class="grid grid-cols-3 gap-3"
+               data-test-id="grid-search-results">
+            <!-- product cards rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============== PRODUCT DETAIL view ============== -->
+    <section id="view-product" class="hidden" data-view="product">
+      <div class="bg-white rounded-lg shadow p-6 grid grid-cols-12 gap-6">
+        <div class="col-span-4 text-9xl text-center" id="pd-image">📦</div>
+        <div class="col-span-8">
+          <div class="text-xs uppercase text-slate-500" id="pd-brand"></div>
+          <h2 class="text-2xl font-bold" id="pd-name" data-test-id="lbl-product-name"></h2>
+          <div class="mt-2 flex items-center gap-3">
+            <span class="text-2xl font-bold text-emerald-700"
+                  id="pd-price" data-test-id="lbl-product-price"></span>
+            <span class="text-amber-500 text-lg" id="pd-rating"></span>
+            <span id="pd-stock-pill"
+                  data-test-id="lbl-product-stock"
+                  class="status-pill"></span>
+          </div>
+          <p class="mt-3 text-sm text-slate-700" id="pd-description"></p>
+          <div class="mt-6 flex items-center gap-3">
+            <input id="pd-qty" type="number" min="1" value="1"
+                   data-test-id="input-product-qty"
+                   class="border rounded px-2 py-1 w-20" />
+            <button id="pd-add-to-cart" data-test-id="btn-add-to-cart"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded font-bold disabled:opacity-50">
+              Add to cart
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============== CART view ============== -->
+    <section id="view-cart" class="hidden" data-view="cart">
+      <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold mb-3">Your cart</h2>
+        <div id="cart-items" data-test-id="list-cart-items"></div>
+        <div class="mt-4 flex justify-between items-center border-t pt-3">
+          <div>
+            <div class="text-sm text-slate-500">Subtotal</div>
+            <div class="text-2xl font-bold" id="cart-subtotal"
+                 data-test-id="lbl-cart-subtotal">$0.00</div>
+          </div>
+          <button id="cart-checkout" data-test-id="btn-checkout"
+                  onclick="startCheckout()"
+                  class="bg-amber-500 hover:bg-amber-400 text-slate-900 px-5 py-2 rounded font-bold disabled:opacity-50">
+            Proceed to checkout →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============== CHECKOUT view ============== -->
+    <section id="view-checkout" class="hidden" data-view="checkout">
+      <!-- Progress indicator -->
+      <div class="flex items-center justify-center gap-4 mb-6"
+           data-test-id="checkout-progress">
+        <div id="step-address-pill" class="px-3 py-1 rounded font-medium">1. Address</div>
+        <div class="text-slate-400">→</div>
+        <div id="step-payment-pill" class="px-3 py-1 rounded font-medium">2. Payment</div>
+        <div class="text-slate-400">→</div>
+        <div id="step-review-pill" class="px-3 py-1 rounded font-medium">3. Review</div>
+      </div>
+
+      <!-- Address sub-step -->
+      <div id="checkout-address" class="hidden bg-white rounded-lg shadow p-6"
+           data-test-id="panel-checkout-address">
+        <h3 class="font-bold mb-3">Select shipping address</h3>
+        <div id="address-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Payment sub-step -->
+      <div id="checkout-payment" class="hidden bg-white rounded-lg shadow p-6"
+           data-test-id="panel-checkout-payment">
+        <h3 class="font-bold mb-3">Select payment method</h3>
+        <div id="payment-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Review sub-step -->
+      <div id="checkout-review" class="hidden bg-white rounded-lg shadow p-6"
+           data-test-id="panel-checkout-review">
+        <h3 class="font-bold mb-3">Review and place order</h3>
+        <div id="review-summary" class="mb-4 text-sm"></div>
+
+        <div class="border-t pt-3">
+          <h4 class="font-medium mb-2">Coupon code</h4>
+          <div class="flex items-center gap-2">
+            <input id="coupon-input" placeholder="e.g. AUDIO20"
+                   data-test-id="input-coupon"
+                   class="border rounded px-2 py-1 flex-1" />
+            <button data-test-id="btn-apply-coupon"
+                    onclick="applyCoupon()"
+                    class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded">
+              Apply
+            </button>
+            <button data-test-id="btn-remove-coupon"
+                    onclick="removeCoupon()"
+                    class="bg-slate-300 hover:bg-slate-400 px-3 py-1 rounded text-sm">
+              Remove
+            </button>
+          </div>
+          <div id="coupon-status" class="mt-2 text-sm"></div>
+        </div>
+
+        <div class="border-t pt-3 mt-4">
+          <h4 class="font-medium mb-2">Order total</h4>
+          <div id="totals-breakdown" class="text-sm"></div>
+        </div>
+
+        <button id="place-order-btn" data-test-id="btn-place-order"
+                onclick="placeOrder()"
+                class="mt-4 w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded font-bold">
+          Place order
+        </button>
+      </div>
+    </section>
+
+    <!-- ============== CONFIRMATION view ============== -->
+    <section id="view-confirmation" class="hidden" data-view="confirmation">
+      <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-2xl font-bold text-emerald-700">✅ Order placed</h2>
+        <div id="confirmation-body" class="mt-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       Footer — submit button + verifier result
+       ==================================================================== -->
+  <footer class="max-w-6xl mx-auto px-6 pb-10 mt-4 flex flex-col gap-3">
+    <div class="flex items-center gap-4">
+      <button id="submit-btn" data-test-id="btn-submit-task"
+              onclick="submitTask()"
+              class="bg-emerald-700 hover:bg-emerald-600 text-white px-5 py-2 rounded font-bold disabled:opacity-50">
+        ✅ Submit task
+      </button>
+      <span class="text-sm text-slate-500">
+        Submit when you believe you've completed the brief above.
+      </span>
+    </div>
+    <div id="verifier-result" data-test-id="lbl-verifier-result" class="text-sm"></div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
